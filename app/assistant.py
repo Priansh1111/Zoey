@@ -176,6 +176,8 @@ class Zoey:
                 self.last = (command, [], None) if kind == "cannot" else None
                 if kind == "cannot":
                     return f"{reply} You can teach me by saying: that's wrong, then the steps."
+                if sum(name in reply for name in SKILLS if "_" in name) > 2:
+                    return SKILLS["help_me"].run(self)  # Never read out internal names.
                 return reply or "Sorry, could you say that again?"
             planned = True
             if len(steps) > 1:
