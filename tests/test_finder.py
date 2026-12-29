@@ -1,9 +1,9 @@
 from unittest.mock import patch
 
-from zoey import finder
-from zoey.assistant import pick_number
-from zoey.finder import find_files, learn_correction, open_path
-from zoey.registry import Cancelled
+from app import finder
+from app.assistant import pick_number
+from app.finder import find_files, learn_correction, open_path
+from app.registry import Cancelled
 
 from .helpers import ZoeyTest
 
@@ -100,7 +100,7 @@ class PickFileTest(ZoeyTest):
     def test_opens_by_voice(self):
         zoey = self.zoey()
         with patch.object(finder, "open_path") as opened, \
-                patch("zoey.skills.opening.find_app", return_value=None):
+                patch("app.skills.opening.find_app", return_value=None):
             zoey.handle("Hey Zoey, open my budget spreadsheet please.")
         self.assertEqual(opened.call_args[0][0].name, "Budget_2026.xlsx")
         self.assertEqual(zoey.ui.said, ["Opening Budget_2026.xlsx."])

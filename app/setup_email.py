@@ -1,4 +1,4 @@
-"""Connect your email: python -m zoey.setup_email
+"""Connect your email: python -m app.setup_email
 
 Use an app password, not your main password. Gmail makes one at
 https://myaccount.google.com/apppasswords

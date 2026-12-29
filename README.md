@@ -53,11 +53,11 @@ Click **What I can do** in Zoey's window for the full list.
    ollama pull qwen3:4b
    ```
 
-3. Optional, for reading and sending email: `.venv\Scripts\python.exe -m zoey.setup_email`
+3. Optional, for reading and sending email: `.venv\Scripts\python.exe -m app.setup_email`
 
 ## Add a skill
 
-Put a function in `zoey/skills`. The docstring tells the model when to use it, and the
+Put a function in `app/skills`. The docstring tells the model when to use it, and the
 optional phrases run it instantly.
 
 ```python

@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from zoey import config, finder, skills  # noqa: F401
-from zoey.assistant import Zoey
+from app import config, finder, skills  # noqa: F401
+from app.assistant import Zoey
 
 FILES = (
     "Budget_2026.xlsx", "My-Résumé.pdf", "holiday photo.jpg", "budget_tool.exe",

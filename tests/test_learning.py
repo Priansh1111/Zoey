@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
-from zoey import brain, knowledge
-from zoey.registry import SKILLS, Step, skill
+from app import brain, knowledge
+from app.registry import SKILLS, Step, skill
 
 from .helpers import ZoeyTest
 

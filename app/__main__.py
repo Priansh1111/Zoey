@@ -1,7 +1,7 @@
 """Start Zoey.
 
-    python -m zoey          her window, voice and Ctrl + Space
-    python -m zoey --text   type in the terminal instead (handy for testing)
+    python -m app          her window, voice and Ctrl + Space
+    python -m app --text   type in the terminal instead (handy for testing)
 """
 
 import os

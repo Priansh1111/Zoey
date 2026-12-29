@@ -1,11 +1,11 @@
 import unittest
 from datetime import datetime
 
-from zoey import skills  # noqa: F401
-from zoey.matching import number
-from zoey.registry import SKILLS, parse_commands
-from zoey.skills.planner import next_time, parse_when
-from zoey.speech import after_wake_word
+from app import skills  # noqa: F401
+from app.matching import number
+from app.registry import SKILLS, parse_commands
+from app.skills.planner import next_time, parse_when
+from app.speech import after_wake_word
 
 COMMANDS = {
     "Hey Zoey, open Notepad and then type hello world": [

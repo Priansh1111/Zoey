@@ -6,9 +6,9 @@ import subprocess
 import unittest
 from unittest.mock import MagicMock, patch
 
-from zoey.registry import SKILLS, Cancelled, SkillError
-from zoey.server import Server
-from zoey.skills import coding, files, mail, screen, system
+from app.registry import SKILLS, Cancelled, SkillError
+from app.server import Server
+from app.skills import coding, files, mail, screen, system
 
 from .helpers import ZoeyTest
 

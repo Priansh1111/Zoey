@@ -1,6 +1,6 @@
 """Email and message drafts.
 
-Reading and sending email needs a one-time setup: python -m zoey.setup_email
+Reading and sending email needs a one-time setup: python -m app.setup_email
 The password stays in Windows Credential Manager, never in a file.
 """
 

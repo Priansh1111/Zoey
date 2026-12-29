@@ -2,5 +2,5 @@
 rem Starts Zoey. Double-click this file.
 cd /d "%~dp0"
 title Zoey is running
-".venv\Scripts\python.exe" -m zoey %*
+".venv\Scripts\python.exe" -m app %*
 if errorlevel 1 pause
