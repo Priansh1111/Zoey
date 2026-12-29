@@ -1,0 +1,10 @@
+# Python
+.venv/
+__pycache__/
+
+# Personal data: notes, reminders, learned routines, corrections
+data/
+corrections.json
+
+# Local tools
+.claude/
