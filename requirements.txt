@@ -3,3 +3,7 @@ faster-whisper
 sounddevice
 numpy
 pywin32
+python-docx
+openpyxl
+python-pptx
+pypdf
