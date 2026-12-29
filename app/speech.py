@@ -3,6 +3,7 @@
 import queue
 import re
 import threading
+import time
 
 import numpy
 import sounddevice
@@ -55,33 +56,123 @@ def loudness(block):
     return min(1.0, level * 9) ** 0.6
 
 
-class Recorder:
-    """Records only while you hold the keys, so the microphone is off otherwise."""
+def clean(audio, rate):
+    """Turn raw microphone sound into 16 kHz speech without the rumble below a voice."""
+    audio = audio - audio.mean()
+    size = round(len(audio) * SAMPLE_RATE / rate)
+    spectrum = numpy.fft.rfft(audio)
+    pitch = numpy.fft.rfftfreq(len(audio), 1 / rate)
+    spectrum *= numpy.clip((pitch - 60) / 40, 0, 1)
+    return (numpy.fft.irfft(spectrum[: size // 2 + 1], size) * size / len(audio)).astype("float32")
 
-    def __init__(self, on_level):
+
+def boost(audio):
+    """Bring quiet speech up to a normal volume."""
+    peak = float(numpy.percentile(numpy.abs(audio), 99.9)) if len(audio) else 0
+    return audio * min(40, 0.6 / peak) if peak > SILENT else audio
+
+
+def open_microphone(on_sound, raw=True):
+    """Open the microphone, paused. Returns the stream.
+
+    Laptop sound drivers "improve" the microphone for calls, and can filter out quiet or
+    accented speech along with the noise. Raw mode gives Whisper what the microphone heard.
+    """
+    settings = {"dtype": "float32", "callback": lambda data, *_: on_sound(data.mean(axis=1))}
+    if raw:
+        try:
+            wasapi = next(a for a in sounddevice.query_hostapis() if "WASAPI" in a["name"])
+            device = sounddevice.query_devices(wasapi["default_input_device"])
+            options = sounddevice.WasapiSettings()
+            options._streaminfo.streamOption = 1  # Raw. sounddevice has no public name for it.
+            rate = int(device["default_samplerate"])
+            return sounddevice.InputStream(
+                device=wasapi["default_input_device"], samplerate=rate, blocksize=rate * BLOCK // SAMPLE_RATE,
+                channels=min(2, device["max_input_channels"]), extra_settings=options, **settings,
+            )
+        except (StopIteration, AttributeError, sounddevice.PortAudioError) as error:
+            print(f"[microphone] Raw mode isn't available, using the normal one: {error}")
+    return sounddevice.InputStream(samplerate=SAMPLE_RATE, blocksize=BLOCK, channels=1, **settings)
+
+
+class Recorder:
+    """Records only while you hold the keys.
+
+    The microphone is set up once and then paused. Setting it up on every press took almost
+    half a second, which cut off the first word.
+    """
+
+    TAIL = 0.3  # Seconds to keep recording after release, so the last word isn't cut off.
+
+    def __init__(self, on_level, raw=True):
         self.on_level = on_level
+        self.raw = raw
         self.stream = None
         self.blocks = []
+        self.hearing = threading.Event()
+        self.problem = None
+        self.lock = threading.Lock()
+
+    def _receive(self, sound):
+        self.blocks.append(sound)
+        self.hearing.set()
+        self.on_level(loudness(sound - sound.mean()))
+
+    def warm_up(self):
+        """Do the slow first start now, so the first command isn't cut off."""
+        self.start()
+        self.stop(tail=0)
 
     def start(self):
-        self.blocks = []
+        """Start recording. Returns once sound is really arriving."""
+        with self.lock:
+            self.blocks = []
+            self.hearing.clear()
+            try:
+                self.stream = self.stream or open_microphone(self._receive, self.raw)
+                self.stream.start()
+            except sounddevice.PortAudioError:  # Often a headset that was unplugged.
+                self._close()
+                self.stream = open_microphone(self._receive, self.raw)
+                self.stream.start()
+        self.hearing.wait(1)
 
-        def receive(data, *_):
-            self.blocks.append(data[:, 0].copy())
-            self.on_level(loudness(data))
-
-        self.stream = sounddevice.InputStream(
-            samplerate=SAMPLE_RATE, channels=1, dtype="float32", blocksize=BLOCK, callback=receive
-        )
-        self.stream.start()
-
-    def stop(self):
-        if self.stream:
+    def stop(self, tail=TAIL):
+        """Stop, and return clean speech. `problem` then says what was wrong with it, if anything."""
+        with self.lock:
+            if not self.stream:
+                return numpy.zeros(0, "float32")
+            if tail:
+                time.sleep(tail)
             self.stream.stop()
-            self.stream.close()
-            self.stream = None
-        return numpy.concatenate(self.blocks) if self.blocks else numpy.zeros(0, "float32")
+            if not self.blocks:
+                self.problem = "silent"
+                self._close()  # Look for the microphone again next time.
+                return numpy.zeros(0, "float32")
+            sound = numpy.concatenate(self.blocks)
+            audio = clean(sound, self.stream.samplerate)
+            self.problem = find_problem(sound, audio)
+            if self.problem == "silent":
+                self._close()
+            return boost(audio)
 
+    def _close(self):
+        if self.stream:
+            self.stream.close(ignore_errors=True)
+            self.stream = None
+
+
+SILENT, QUIET = 0.0005, 0.01  # Peak levels, where 1 is the loudest possible.
+
+
+def find_problem(sound, audio):
+    """Return "silent", "quiet", "loud" or None for a recording."""
+    peak = float(numpy.percentile(numpy.abs(audio), 99.9))
+    if peak <= SILENT:
+        return "silent"
+    if peak < QUIET:
+        return "quiet"
+    return "loud" if float((numpy.abs(sound) > 0.98).mean()) > 0.01 else None
 
 class Voice:
     """Speaks with the Windows voice, on its own thread so it can be interrupted."""
@@ -158,10 +249,7 @@ class WakeListener:
         blocks = queue.Queue()
         noise, speech, quiet = 0.01, [], 0
         recent = []  # A little sound from before the speech, so the first word isn't cut.
-        with sounddevice.InputStream(
-            samplerate=SAMPLE_RATE, channels=1, dtype="float32", blocksize=BLOCK,
-            callback=lambda data, *_: blocks.put(data[:, 0].copy()),
-        ):
+        with open_microphone(blocks.put) as stream:
             while self.running.is_set():
                 try:
                     block = blocks.get(timeout=0.5)
@@ -170,7 +258,7 @@ class WakeListener:
                 if self.is_busy():  # Zoey shouldn't answer her own voice.
                     speech, recent, quiet = [], [], 0
                     continue
-                level = float(numpy.sqrt(numpy.mean(block**2)))
+                level = float(numpy.std(block))
                 loud = level > max(0.008, noise * 3)
                 if not speech:
                     recent = [*recent[-12:], block]
@@ -181,10 +269,12 @@ class WakeListener:
                         noise = 0.95 * noise + 0.05 * level
                     continue
                 speech.append(block)
-                self.on_level(loudness(block))
+                self.on_level(loudness(block - block.mean()))
                 quiet = 0 if loud else quiet + 1
                 if quiet > 25 or len(speech) > 15 * SAMPLE_RATE / BLOCK:  # 0.8 s of silence.
+                    if quiet <= 25:  # It never went quiet, so this is the room and not a person.
+                        noise = level
                     audio, speech, quiet = numpy.concatenate(speech), [], 0
                     self.on_level(0)
-                    if len(audio) > SAMPLE_RATE * 1.2:
-                        self.on_speech(audio)
+                    if len(audio) > stream.samplerate * 1.2:
+                        self.on_speech(boost(clean(audio, stream.samplerate)))

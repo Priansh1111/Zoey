@@ -19,6 +19,12 @@ from .skills import planner
 
 FAREWELL = re.compile(r"(?:good ?bye|bye|bye bye|quit|exit)(?: zoey)?|(?:close|quit|exit) zoey", re.I)
 
+MIC_ADVICE = {
+    "silent": "Your microphone sent no sound. Check that it isn't muted.",
+    "quiet": "You sound very quiet. Move closer, or turn the microphone up in Windows.",
+    "loud": "You're too loud for the microphone. Move back a little.",
+}
+
 
 class Terminal:
     def listen(self):
@@ -115,7 +121,6 @@ class Desk:
             self.show("state", value="listening")
         except Exception as error:  # Usually a missing or blocked microphone.
             print(f"[microphone] {error}")
-            self.recorder.stream = None
             self.recording.release()
             self.show("notice", text="I can't use the microphone. Check Windows privacy settings.")
 
@@ -123,14 +128,20 @@ class Desk:
         if not self.recording.locked():
             return
         audio = self.recorder.stop()
+        problem = self.recorder.problem
         self.recording.release()
         self.show("level", value=0)
         self.show("state", value="thinking")
-        self.take(audio, self.speech.transcribe(audio))
+        # On its own thread, so you can hold the keys again straight away.
+        threading.Thread(target=lambda: self.take(audio, self.speech.transcribe(audio), problem)).start()
 
-    def take(self, audio, text):
+    def take(self, audio, text, problem=None):
+        if problem:
+            print(f"[microphone] {MIC_ADVICE[problem]}")
+            self.show("notice", text=MIC_ADVICE[problem])
         if not text:
-            self.show("notice", text="I didn't hear anything. Hold the keys while you speak.")
+            if not problem:
+                self.show("notice", text="I didn't catch any words. Hold the keys while you speak.")
             self.show("state", value="waiting" if self.waiting_for_answer else "idle")
             return
         self.receive(text, audio)
@@ -203,6 +214,16 @@ class Desk:
         """Queue a timer, reminder or scheduled command for the main loop."""
         self.heard.put(entry)
 
+    def warm_up_microphone(self):
+        if self.recording.acquire(blocking=False):
+            try:
+                self.recorder.warm_up()
+            except Exception as error:
+                print(f"[microphone] {error}")
+            finally:
+                self.recording.release()
+                self.show("level", value=0)
+
     def open_window(self):
         for folder in (os.environ.get("ProgramFiles(x86)", ""), os.environ.get("ProgramFiles", "")):
             edge = os.path.join(folder, "Microsoft", "Edge", "Application", "msedge.exe")
@@ -222,6 +243,7 @@ class Desk:
         print("Getting ready. The first start after a reboot can take a minute or two...")
         loading = threading.Thread(target=self.speech.load_model)
         loading.start()
+        threading.Thread(target=self.warm_up_microphone).start()
         brain.preload()
         loading.join()
         planner.run_scheduler(self.on_due, self.closing)
