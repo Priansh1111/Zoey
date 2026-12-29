@@ -27,6 +27,14 @@ Double-click `Zoey.bat`. To type in a terminal instead, run `Zoey.bat --text`.
 
 Click **What I can do** in Zoey's window for the full list.
 
+## If she mishears you
+
+Close Zoey, double-click `Voice Check.bat` and read 15 short commands. It shows how many
+words she got right, and which ones she missed. The recordings stay in `data/voice_check`
+on your laptop, and you can delete them at any time.
+
+Zoey picks up the microphone when she starts, so restart her after plugging in a headset.
+
 ## Teach her
 
 - **Correct a mistake:** say "that's wrong", then the right steps: "open Edge, then
