@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zoey</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body data-state="starting">
+  <canvas id="core" aria-label="Hold to talk to Zoey" role="button" tabindex="0"></canvas>
+
+  <header>
+    <h1>Zoey</h1>
+    <nav>
+      <button id="wake" type="button" aria-pressed="false">Listen for “Hey Zoey”</button>
+      <button id="open-library" type="button" aria-expanded="false" aria-controls="library">What I can do</button>
+    </nav>
+  </header>
+
+  <main aria-live="polite">
+    <p id="heard"></p>
+    <p id="said"></p>
+    <p id="step"></p>
+  </main>
+
+  <footer>
+    <p id="status">Waking up…</p>
+    <form id="type">
+      <input id="text" type="text" autocomplete="off" placeholder="Or type here" aria-label="Type a command">
+      <button id="stop" type="button" hidden>Stop</button>
+    </form>
+  </footer>
+
+  <aside id="library" hidden aria-label="What Zoey can do">
+    <div class="library-top">
+      <input id="filter" type="search" placeholder="Search" aria-label="Search">
+      <button id="close-library" type="button">Close</button>
+    </div>
+    <div id="library-content"></div>
+  </aside>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

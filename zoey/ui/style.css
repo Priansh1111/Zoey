@@ -1,0 +1,126 @@
+/* Pink is Zoey. Cyan is you: the lightning, and the words you said. */
+:root {
+  --paper: #fffafd;
+  --ink: #3a0c2b;
+  --soft: #8a4a70;
+  --pink: #c90f68;
+  --blush: #ffe4f0;
+  --line: #f3c3da;
+  --you: #0b7c8f;
+  font-family: Bahnschrift, "Segoe UI Variable", "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+
+body { height: 100vh; overflow: hidden; }
+
+#core {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+
+button, input { font: inherit; color: inherit; }
+
+button {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgb(255 250 253 / 0.8);
+  cursor: pointer;
+}
+button:hover { border-color: var(--pink); color: var(--pink); }
+button:active { background: var(--blush); }
+button[aria-pressed="true"] { background: var(--pink); border-color: var(--pink); color: #fff; }
+:focus-visible { outline: 2px solid var(--you); outline-offset: 2px; }
+
+header {
+  position: fixed;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 24px;
+  pointer-events: none;
+}
+header nav { display: flex; gap: 8px; pointer-events: auto; font-size: 14px; }
+h1 { font-size: 22px; font-weight: 600; color: var(--pink); }
+
+/* The words sit under the core, which core.js centres at 38% of the height. */
+main {
+  position: fixed;
+  top: 69vh;
+  bottom: 112px;
+  left: 50%;
+  width: min(760px, calc(100vw - 48px));
+  transform: translateX(-50%);
+  overflow-y: auto;
+  text-align: center;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+#heard { color: var(--you); font-size: 16px; line-height: 1.4; }
+#said { margin-top: 6px; font-size: 26px; line-height: 1.3; text-wrap: balance; }
+#said.long { font-size: 18px; line-height: 1.5; text-wrap: pretty; }
+#step { margin-top: 8px; color: var(--soft); font-size: 15px; }
+
+footer {
+  position: fixed;
+  inset: auto 0 0;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 0 24px 22px;
+}
+#status { color: var(--soft); font-size: 14px; }
+#status.problem { color: var(--pink); }
+#type { display: flex; gap: 8px; width: min(460px, 100%); }
+#text {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.9);
+}
+#text::placeholder { color: var(--soft); }
+#stop { background: var(--pink); border-color: var(--pink); color: #fff; }
+
+#library {
+  position: fixed;
+  inset: 0 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: min(420px, 100vw);
+  background: var(--paper);
+  border-left: 1px solid var(--line);
+}
+.library-top { display: flex; gap: 8px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+#filter {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+#library-content { overflow-y: auto; padding: 4px 20px 32px; scrollbar-width: thin; }
+#library h2 { margin: 24px 0 8px; font-size: 17px; font-weight: 600; color: var(--pink); }
+#library ul { padding: 0; list-style: none; }
+#library li { padding: 8px 0; border-top: 1px solid var(--blush); font-size: 15px; line-height: 1.4; }
+#library li small { display: block; color: var(--soft); font-size: 13.5px; }
+#library li .asks { color: var(--pink); font-size: 13px; white-space: nowrap; }
+#library li.routine { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+#library li.routine button { padding: 4px 10px; font-size: 13px; }
+
+@media (max-width: 620px) {
+  header { flex-wrap: wrap; gap: 8px; padding: 14px 16px; }
+  #said { font-size: 20px; }
+}
