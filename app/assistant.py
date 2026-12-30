@@ -4,7 +4,7 @@ import json
 import re
 import threading
 
-from . import brain, finder, knowledge
+from . import brain, finder, knowledge, log
 from .registry import SKILLS, Cancelled, SkillError, parse_commands, tidy
 
 HISTORY_MESSAGES = 8
@@ -69,6 +69,7 @@ class Zoey:
         self.history = []
         self.last = None  # (what you said, the steps taken, the routine used)
         self.ran = []
+        self.entry = log.start("", "")
         self.stop_requested = threading.Event()
 
     # --- Talking to the user, used by the skills ---
@@ -86,8 +87,13 @@ class Zoey:
     def confirm(self, question):
         """Go on only after a clear yes."""
         self.say(question)
-        if self.stop_requested.is_set() or not is_yes(self.ui.listen()):
+        if self.stop_requested.is_set() or not self.hear_yes():
             raise Cancelled
+
+    def hear_yes(self):
+        answer = self.ui.listen()
+        self.entry["answers"].append(answer)
+        return is_yes(answer)
 
     def write(self, instruction, material="", schema=None):
         return brain.write(instruction, material, schema)
@@ -125,19 +131,28 @@ class Zoey:
 
     # --- Handling a command ---
 
-    def handle(self, text):
+    def handle(self, text, how="typed"):
         """Do what was asked and say how it went."""
         self.stop_requested.clear()
         command = tidy(text)
         if not command or STOP.fullmatch(command):
             return
         self.ran = []
+        self.entry = log.start(text, how)
         try:
             reply = self.respond(command)
+            self.entry["result"] = self.entry["result"] or "done"
         except Cancelled:
             reply = "Okay, I'll leave it."
+            self.entry["result"] = "cancelled"
         except SkillError as error:
             reply = str(error)
+            self.entry["result"] = f"failed: {reply[:200]}"
+        except Exception as error:
+            self.entry["result"] = f"crashed: {type(error).__name__}"
+            raise
+        finally:
+            log.add(self.entry)
         self.say(reply)
         # Replies can quote web pages and emails, so the planner only sees which steps
         # ran. Otherwise a hostile page could slip commands into the next plan.
@@ -160,19 +175,24 @@ class Zoey:
 
         # What you taught comes first, so a correction always wins.
         routine, steps = knowledge.recall(command)
+        matched_by = "routine"
         if not routine:
             steps = parse_commands(command)
+            matched_by = "phrase"
         if not steps:
             similar = knowledge.sounds_like_routine(command)
             if similar:
                 self.say(f"Did you mean {similar['command']}?")
-                if is_yes(self.ui.listen()):
+                if self.hear_yes():
                     routine, steps = similar, knowledge.fill(similar, {})
+                    matched_by = "similar routine"
         planned = False
         if not steps:
             self.ui.show("thinking")
+            matched_by = self.entry["matched_by"] = "model"
             kind, steps, reply = brain.plan(command, self.history, knowledge.facts.load())
             if kind != "do":
+                self.entry["result"] = "couldn't do it" if kind == "cannot" else "just talked"
                 self.last = (command, [], None) if kind == "cannot" else None
                 if kind == "cannot":
                     return f"{reply} You can teach me by saying: that's wrong, then the steps."
@@ -180,11 +200,13 @@ class Zoey:
                     return SKILLS["help_me"].run(self)  # Never read out internal names.
                 return reply or "Sorry, could you say that again?"
             planned = True
+            self.entry["steps"] = log.as_data(steps)
             if len(steps) > 1:
                 self.last = (command, steps, None)
                 self.confirm(f"Here's my plan. {self.list_steps(steps)} Shall I go ahead?")
 
         self.last = (command, steps, routine)
+        self.entry.update(matched_by=matched_by, steps=log.as_data(steps))
         try:
             reply = self.run(steps)
         except SkillError:
@@ -238,6 +260,8 @@ class Zoey:
     def correct(self, described=None):
         """Learn the right steps for the last command, then run them."""
         command, _, routine = self.last
+        self.entry["matched_by"] = "correction"
+        log.feedback(command, "wrong")
         if routine:
             knowledge.record_result(routine, worked=False)
         if not described:
@@ -245,7 +269,9 @@ class Zoey:
                 f"Sorry about that. What are the right steps for: {command}? "
                 "Say them in order, with then between them."
             )
-        return self.teach(command, described, run=True)
+        reply = self.teach(command, described, run=True)
+        log.feedback(command, "wrong", self.last[1])
+        return reply
 
     def teach(self, command, described, run=False):
         steps = self.understand_steps(described)
@@ -261,6 +287,8 @@ class Zoey:
 
     def praise(self):
         command, steps, routine = self.last
+        self.entry["matched_by"] = "praise"
+        log.feedback(command, "right")
         if routine:
             knowledge.record_result(routine, worked=True)
         elif steps:

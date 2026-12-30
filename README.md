@@ -35,6 +35,15 @@ on your laptop, and you can delete them at any time.
 
 Zoey picks up the microphone when she starts, so restart her after plugging in a headset.
 
+## Her log
+
+Zoey keeps a private log in `data/log.json`: what she heard, what she did, and whether you
+said it was right or wrong. It never leaves your laptop, and helps find what to fix next.
+
+- **Kept:** your last 1,000 commands, word for word, your yes or no answers, and your corrections.
+- **Left out:** her replies, your answers to other questions, and talk she overhears.
+- **To clear it:** close Zoey and delete the file.
+
 ## Teach her
 
 - **Correct a mistake:** say "that's wrong", then the right steps: "open Edge, then

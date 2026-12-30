@@ -12,7 +12,7 @@ import sys
 import threading
 import webbrowser
 
-from . import brain, config, finder, knowledge, skills  # noqa: F401  (skills registers itself)
+from . import brain, config, finder, knowledge, log, skills  # noqa: F401  (skills registers itself)
 from .assistant import STOP, Zoey, is_yes
 from .registry import SKILLS, tidy
 from .skills import planner
@@ -140,6 +140,8 @@ class Desk:
             print(f"[microphone] {MIC_ADVICE[problem]}")
             self.show("notice", text=MIC_ADVICE[problem])
         if not text:
+            if len(audio) >= self.speech.SAMPLE_RATE // 2:  # Shorter is a slip of the finger.
+                log.add_unheard(problem or "unclear")
             if not problem:
                 self.show("notice", text="I didn't catch any words. Hold the keys while you speak.")
             self.show("state", value="waiting" if self.waiting_for_answer else "idle")
@@ -270,7 +272,7 @@ class Desk:
         if isinstance(item, dict):
             if item["kind"] == "command":
                 self.say(f"It's time to {item['text']}.")
-                self.zoey.handle(item["text"])
+                self.zoey.handle(item["text"], "scheduled")
             else:
                 self.show("reminder", text=item["text"])
                 prefix = "Reminder: " if item["kind"] == "reminder" else ""
@@ -283,7 +285,7 @@ class Desk:
         elif item and re.fullmatch(r"(?:hey |hi )?zoey", item.strip(" .!?,"), re.I):
             self.say("I'm listening.")
         elif item:
-            self.zoey.handle(item)
+            self.zoey.handle(item, "typed" if self.audio is None else "voice")
         return True
 
 
