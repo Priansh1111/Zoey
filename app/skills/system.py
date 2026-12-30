@@ -158,7 +158,7 @@ def dark_mode(zoey, state="on"):
     return f"Dark mode is {state.lower()}."
 
 
-@skill("Laptop", r"take a (?:screenshot|screen shot|picture of (?:the|my) screen)", r"screenshot")
+@skill("Laptop", r"take a (?:screenshot|screen shot|picture of (?:the|my) screen)", r"(?:a |the )?screenshot")
 def take_screenshot(zoey):
     """Save a picture of the screen."""
     folder = Path.home() / "Pictures" / "Screenshots"

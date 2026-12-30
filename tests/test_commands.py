@@ -120,3 +120,29 @@ class WakeWordTest(unittest.TestCase):
         }.items():
             with self.subTest(text):
                 self.assertEqual(after_wake_word(text), expected)
+
+
+class MisheardTests(unittest.TestCase):
+    """Lines a real voice check got wrong."""
+
+    def skills(self, text):
+        return [step.skill for step in parse_commands(text) or []]
+
+    def test_still_runs_the_right_command(self):
+        for heard, wanted in (
+            ("Take the screenshot", ["take_screenshot"]),
+            ("a screenshot.", ["take_screenshot"]),
+            ("Set the timer for 15 minutes.", ["set_timer"]),
+            ("Submarize this page.", ["summarise_page"]),
+            ("Turn the brightest down", ["brightness_down"]),
+            ("Watch the weather in Mumbai", ["weather"]),
+            ("Close the browser and log the laptop.", ["close_app", "lock"]),
+        ):
+            self.assertEqual(self.skills(heard), wanted, heard)
+
+    def test_leaves_names_and_chat_alone(self):
+        [step] = parse_commands("create a folder called log files")
+        self.assertEqual(step.args["name"], "log files")
+        for text in ("tell me a joke", "my timer is broken", "what is a lock", "log in to github",
+                     "clause five of the contract", "fly to the moon"):
+            self.assertEqual(self.skills(text), [], text)

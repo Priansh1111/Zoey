@@ -8,6 +8,9 @@ common commands run at once, without asking the model.
 import inspect
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
+
+from .matching import similarity
 
 
 class SkillError(Exception):
@@ -96,6 +99,46 @@ def match_phrase(text, whole_only=False):
     return None
 
 
+ARTICLES = ("a", "the")
+SAME_SOUND = 0.84  # "log" and "lock" score 0.87. Unrelated words score far less.
+
+
+@lru_cache(maxsize=1)
+def command_words():
+    """Every word that is part of a phrase, such as "open", "timer" and "laptop"."""
+    text = " ".join(p.pattern for s in SKILLS.values() for p in s.phrases)
+    text = re.sub(r"\(\?P<\w+>|\\\w", " ", text).replace("[sz]", "s")
+    return sorted({word.lower() for word in re.findall(r"[a-zA-Z]{3,}", text)})
+
+
+def match_misheard(text):
+    """Match a phrase with one word misheard, as in "log the laptop", or return None.
+
+    Only a word that no command uses is replaced, and never inside a name you gave.
+    """
+    heard = text.split()
+    if not 2 <= len(heard) <= 12:
+        return None
+    known = command_words()
+    options = []
+    for index, word in enumerate(heard):
+        word = word.lower()
+        if word in ARTICLES:
+            options += [(1, index, other) for other in ARTICLES if other != word]
+        elif word.isalpha() and len(word) > 2 and word not in known:
+            alike = ((similarity(word, other)[0], other) for other in known)
+            options += [(score, index, other) for score, other in alike if score >= SAME_SOUND]
+    for _, index, other in sorted(options, reverse=True):
+        step = match_phrase(" ".join([*heard[:index], other, *heard[index + 1 :]]))
+        if not step or other in " ".join(step.args.values()).lower().split():
+            continue
+        # With a name in the command, almost anything fits ("fly to the moon" is not "play to
+        # the moon"), so the word must be spelled alike too.
+        if not step.args or other in ARTICLES or similarity(heard[index].lower(), other)[1] >= 0.75:
+            return step
+    return None
+
+
 JOINER = re.compile(
     r"(\s*,?\s+and then\s+|\s*,?\s+then\s+|\s*[.,;]\s+(?:and\s+)?|\s+and\s+|\s+after that\s+)",
     re.IGNORECASE,
@@ -113,7 +156,8 @@ def parse_commands(text):
         if start >= len(pieces):
             return []
         for end in range(start + 1, len(pieces) + 1, 2):
-            step = match_phrase(tidy("".join(pieces[start:end])))
+            piece = tidy("".join(pieces[start:end]))
+            step = match_phrase(piece) or match_misheard(piece)
             if step:
                 rest = parse(end + 1)
                 if rest is not None:

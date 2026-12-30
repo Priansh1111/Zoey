@@ -166,7 +166,7 @@ def weather_report(city):
     )
 
 
-@skill("Web", r"(?:what(?:'s| is) |how(?:'s| is) |tell me )?(?:the )?weather(?: like)?(?: today| now)?(?: in (?P<city>.+?))?(?: today| now)?", r"(?:is it going to|will it) rain(?: today)?(?: in (?P<city>.+))?")
+@skill("Web", r"(?:what(?:'s| is) |watch |how(?:'s| is) |tell me )?(?:the )?weather(?: like)?(?: today| now)?(?: in (?P<city>.+?))?(?: today| now)?", r"(?:is it going to|will it) rain(?: today)?(?: in (?P<city>.+))?")
 def weather(zoey, city=""):
     """Say today's weather, including rain, in the user's city or another one."""
     return weather_report(city or my_city(zoey))
