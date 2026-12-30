@@ -1,6 +1,8 @@
 """Tests for cleaning up microphone sound. No microphone needed."""
 
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import numpy
 
@@ -42,6 +44,23 @@ class CleaningTests(unittest.TestCase):
         for level, problem in ((0.0001, "silent"), (0.005, "quiet"), (0.1, None), (3, "loud")):
             sound = numpy.clip(tone(500, level), -1, 1)
             self.assertEqual(speech.find_problem(sound, speech.clean(sound, RATE)), problem)
+
+
+class TranscribingTests(unittest.TestCase):
+    def hear(self, text, confidence, **options):
+        segment = SimpleNamespace(text=text, avg_logprob=confidence)
+        self.model = Mock(transcribe=Mock(return_value=([segment], None)))
+        with patch.object(speech, "load_model", return_value=self.model), patch("builtins.print"):
+            return speech.transcribe(numpy.zeros(speech.SAMPLE_RATE, "float32"), **options)
+
+    def test_asks_again_instead_of_guessing(self):
+        self.assertEqual(self.hear("move this window left", -0.4), "move this window left")
+        self.assertEqual(self.hear("fields and then go right", -1.2), "")
+        self.assertEqual(self.hear("yes", -1.2), "yes")
+
+    def test_long_recordings_get_no_command_hints(self):
+        self.assertEqual(self.hear("the lecture was unclear", -1.2, commands=False), "the lecture was unclear")
+        self.assertIsNone(self.model.transcribe.call_args.kwargs["hotwords"])
 
 
 class ScoringTests(unittest.TestCase):

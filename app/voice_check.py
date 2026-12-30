@@ -68,6 +68,15 @@ def load(path):
     return sound.astype("float32") / 32768
 
 
+def start_all(recorders):
+    """Start together. One after another, the second would miss the first word."""
+    threads = [threading.Thread(target=recorder.start) for recorder in recorders]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+
 def record():
     FOLDER.mkdir(parents=True, exist_ok=True)
     recorders = {way: speech.Recorder(lambda level: None, raw) for way, raw in WAYS.items()}
@@ -75,7 +84,7 @@ def record():
         recorder.warm_up()
     pressed, finished = threading.Event(), threading.Event()
     keys = HoldToTalk(
-        lambda: (finished.clear(), [r.start() for r in recorders.values()], pressed.set()),
+        lambda: (finished.clear(), start_all(recorders.values()), pressed.set()),
         finished.set,
     )
     name = keys.start()

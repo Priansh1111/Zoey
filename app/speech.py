@@ -1,9 +1,11 @@
 """Hearing and speaking: the microphone, Whisper, the voice, and the wake word."""
 
+import ctypes
 import queue
 import re
 import threading
 import time
+from ctypes import wintypes
 
 import numpy
 import sounddevice
@@ -18,24 +20,52 @@ _model = None
 _model_lock = threading.Lock()
 
 
+def run_at_full_speed():
+    """Stop Windows slowing Zoey down on battery, which made listening four times slower."""
+    kernel32 = ctypes.windll.kernel32
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    state = (wintypes.ULONG * 3)(1, 1, 0)  # Version 1, execution speed, not throttled.
+    process = wintypes.HANDLE(kernel32.GetCurrentProcess())
+    kernel32.SetProcessInformation(process, 4, state, ctypes.sizeof(state))  # 4: power throttling.
+
+
 def load_model():
     global _model
     with _model_lock:
         if _model is None:
             from faster_whisper import WhisperModel
 
+            run_at_full_speed()
             _model = WhisperModel(SPEECH_MODEL, device="cpu", compute_type="int8")
     return _model
 
 
-def transcribe(audio, hints=None):
+# Words Whisper should lean towards. Keep this a plain list: when it was given example
+# commands and couldn't make out a recording, it sometimes repeated one of them instead.
+COMMAND_WORDS = (
+    "Zoey, Notepad, YouTube, brightness, volume, screenshot, folder, semester, timer, "
+    "reminder, summarise, translate, laptop, lock"
+)
+UNSURE = -1.0  # Whisper's own confidence. Clear speech scores about -0.4.
+
+
+def transcribe(audio, hints=None, commands=True):
+    """Turn speech into text. Use commands=False for long recordings, such as lectures."""
     if len(audio) < SAMPLE_RATE // 4:
         return ""  # A quarter of a second is a slip of the finger, not a command.
     model = load_model()
+    if commands:
+        hints = hints or COMMAND_WORDS
     with _model_lock:
         segments, _ = model.transcribe(audio, language="en", vad_filter=True, hotwords=hints)
-        return " ".join(s.text.strip() for s in segments).strip()
-
+        segments = list(segments)
+    text = " ".join(s.text.strip() for s in segments).strip()
+    if commands and len(text.split()) > 3:
+        # Better to ask again than to act on a guess. Short answers always score lower.
+        if sum(s.avg_logprob for s in segments) / len(segments) < UNSURE:
+            print(f"[speech] Too unclear to trust: {text}")
+            return ""
+    return text
 
 def transcribe_file(path):
     import av
@@ -47,7 +77,7 @@ def transcribe_file(path):
             parts += [f.to_ndarray().flatten() for f in resampler.resample(frame)]
     if not parts:
         return ""
-    return transcribe(numpy.concatenate(parts).astype("float32") / 32768)
+    return transcribe(numpy.concatenate(parts).astype("float32") / 32768, commands=False)
 
 
 def loudness(block):
@@ -119,9 +149,13 @@ class Recorder:
         self.on_level(loudness(sound - sound.mean()))
 
     def warm_up(self):
-        """Do the slow first start now, so the first command isn't cut off."""
-        self.start()
-        self.stop(tail=0)
+        """Do the slow first start now, so the next command isn't cut off."""
+        with self.lock:
+            if not self.stream:
+                self.stream = open_microphone(self._receive, self.raw)
+                self.stream.start()
+                self.hearing.wait(1)
+                self.stream.stop()
 
     def start(self):
         """Start recording. Returns once sound is really arriving."""
@@ -152,8 +186,10 @@ class Recorder:
             sound = numpy.concatenate(self.blocks)
             audio = clean(sound, self.stream.samplerate)
             self.problem = find_problem(sound, audio)
-            if self.problem == "silent":
+            if self.problem == "silent" and len(audio) > SAMPLE_RATE:
                 self._close()
+                # Reopening is slow, so do it now rather than when you next press the keys.
+                threading.Thread(target=self.warm_up).start()
             return boost(audio)
 
     def _close(self):
