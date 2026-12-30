@@ -1,5 +1,7 @@
 """Tests for cleaning up microphone sound. No microphone needed."""
 
+import ctypes
+import threading
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -44,6 +46,22 @@ class CleaningTests(unittest.TestCase):
         for level, problem in ((0.0001, "silent"), (0.005, "quiet"), (0.1, None), (3, "loud")):
             sound = numpy.clip(tone(500, level), -1, 1)
             self.assertEqual(speech.find_problem(sound, speech.clean(sound, RATE)), problem)
+
+
+class MicrophoneTests(unittest.TestCase):
+    def test_can_be_started_from_any_thread(self):
+        with patch.object(speech.sounddevice, "InputStream"):
+            speech.open_microphone(None, raw=False)
+        results = []
+
+        def check():
+            kind, detail = ctypes.c_int(), ctypes.c_int()
+            results.append(ctypes.windll.ole32.CoGetApartmentType(ctypes.byref(kind), ctypes.byref(detail)))
+
+        thread = threading.Thread(target=check)
+        thread.start()
+        thread.join()
+        self.assertEqual(results, [0])  # Anything else means Windows sound isn't set up there.
 
 
 class TranscribingTests(unittest.TestCase):

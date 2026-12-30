@@ -6,6 +6,7 @@ import re
 import threading
 import time
 from ctypes import wintypes
+from functools import lru_cache
 
 import numpy
 import sounddevice
@@ -102,12 +103,19 @@ def boost(audio):
     return audio * min(40, 0.6 / peak) if peak > SILENT else audio
 
 
+@lru_cache(maxsize=1)
+def allow_sound_on_any_thread():
+    """Set up COM once for the whole app. Without it, Windows only lets some threads use the microphone."""
+    ctypes.windll.ole32.CoIncrementMTAUsage(ctypes.byref(ctypes.c_void_p()))
+
+
 def open_microphone(on_sound, raw=True):
     """Open the microphone, paused. Returns the stream.
 
     Laptop sound drivers "improve" the microphone for calls, and can filter out quiet or
     accented speech along with the noise. Raw mode gives Whisper what the microphone heard.
     """
+    allow_sound_on_any_thread()
     settings = {"dtype": "float32", "callback": lambda data, *_: on_sound(data.mean(axis=1))}
     if raw:
         try:
