@@ -11,6 +11,7 @@ from . import (  # noqa: F401
     keyboard,
     media,
     planner,
+    recording,
     mail,
     web,
     writing,

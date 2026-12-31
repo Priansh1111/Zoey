@@ -2,6 +2,7 @@
 
 import ctypes
 import json
+import re
 import shutil
 import subprocess
 from datetime import datetime
@@ -14,7 +15,10 @@ from ..finder import free_path
 from ..matching import number
 from ..registry import SkillError, skill
 
-AMOUNT = r"(?: (?:by|to) (?P<amount>[\w\s%-]+?)(?: percent)?)?"
+AMOUNT = r"(?: by (?P<amount>[\w\s%-]+?)(?: percent)?)?"
+CHANGE = r"(?:(?:set|turn|change|put|bring|increase|raise|decrease|lower|reduce)(?: up| down)? )?(?:the |my )?"
+LEVEL = r"(?: up| down)?(?: level)? (?:to|at) (?:around |about )?(?P<level>[\w\s%-]+?)(?: percent)?"
+OF_LAPTOP = r"(?: (?:of|on) (?:the |my )?(?:laptop|computer|screen|pc))?"
 
 
 def percent(value):
@@ -26,7 +30,7 @@ def percent(value):
 
 @skill(
     "Laptop",
-    r"(?:set |turn |change )?(?:the )?(?:volume|sound) (?:to |at )(?P<level>[\w\s%-]+?)(?: percent)?",
+    CHANGE + r"(?:volume|sound)" + OF_LAPTOP + LEVEL,
 )
 def set_volume(zoey, level):
     """Set the volume to a percentage."""
@@ -86,16 +90,20 @@ def change_brightness(level):
 
 @skill(
     "Laptop",
-    r"(?:set |turn |change )?(?:the )?(?:screen )?brightness (?:to |at )(?P<level>[\w\s%-]+?)(?: percent)?",
+    CHANGE + r"(?:screen )?brightness" + OF_LAPTOP + LEVEL,
 )
 def set_brightness(zoey, level):
     """Set the screen brightness to a percentage."""
+    if number(level) is None and re.search(r"low|down|dim|dark|less|decrease|reduce", level, re.I):
+        return brightness_down(zoey)
+    if number(level) is None and re.search(r"high|up|bright|more|increase|raise", level, re.I):
+        return brightness_up(zoey)
     return change_brightness(percent(level))
 
 
 @skill(
     "Laptop",
-    r"(?:turn (?:the )?brightness up|turn up (?:the )?brightness|(?:increase|raise) (?:the )?brightness|brightness up|brighter|make (?:the screen|it) brighter)",
+    r"(?:turn (?:the )?brightness up|turn up (?:the )?brightness|(?:increase|raise) (?:the )?brightness|brightness up|brighter|make (?:the screen|it) brighter)" + OF_LAPTOP,
 )
 def brightness_up(zoey):
     """Make the screen brighter."""
@@ -104,7 +112,7 @@ def brightness_up(zoey):
 
 @skill(
     "Laptop",
-    r"(?:turn (?:the )?brightness down|turn down (?:the )?brightness|(?:decrease|lower|reduce) (?:the )?brightness|brightness down|dimmer|dim (?:the |my )?screen|make (?:the screen|it) (?:dimmer|darker))",
+    r"(?:turn (?:the )?brightness down|turn down (?:the )?brightness|(?:decrease|lower|reduce) (?:the )?brightness|brightness down|dimmer|dim (?:the |my )?screen|make (?:the screen|it) (?:dimmer|darker))" + OF_LAPTOP,
 )
 def brightness_down(zoey):
     """Make the screen dimmer."""
@@ -168,17 +176,9 @@ def take_screenshot(zoey):
     return "Screenshot saved in Pictures, Screenshots."
 
 
-@skill("Laptop", r"(?:start|stop) (?:screen )?recording(?: (?:the|my) screen)?", r"record (?:the|my) screen")
-def record_screen(zoey):
-    """Start or stop recording the current app, using the Windows Game Bar."""
-    windows.focus_app()
-    windows.press("win", "alt", "r")
-    return "I've switched screen recording. Videos are saved in Videos, Captures."
-
-
 @skill("Laptop", r"(?:how much |what(?:'s| is) (?:the |my )?)?battery(?: (?:level|life|percentage|do i have|is left|have i got))*(?: left)?")
 def battery(zoey):
-    """Say how much battery is left."""
+    """Say how much battery the laptop has left. Not for headphones or other devices."""
     class Status(ctypes.Structure):
         _fields_ = [
             ("plugged", ctypes.c_byte), ("flag", ctypes.c_byte), ("percent", ctypes.c_byte),
