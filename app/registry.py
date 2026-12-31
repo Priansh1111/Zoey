@@ -74,7 +74,7 @@ class Step:
 
 
 LEAD_IN = re.compile(
-    r"^(?:(?:hey|hi|okay|ok|please|zoey|zoe|zoie|joey|can you|could you|would you|will you"
+    r"^(?:(?:hey|hi|okay|ok|so|um|uh|please|zoey|zooey|zoe|zoie|joey|can you|you can|could you|would you|will you"
     r"|i want you to|i need you to|i'd like you to|just|now)\b[\s,.!]*)+",
     re.IGNORECASE,
 )

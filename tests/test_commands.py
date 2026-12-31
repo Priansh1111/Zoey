@@ -3,8 +3,9 @@ from datetime import datetime
 
 from app import skills  # noqa: F401
 from app.matching import number
-from app.registry import SKILLS, parse_commands
+from app.registry import SKILLS, Step, parse_commands
 from app.skills.planner import next_time, parse_when
+from app.skills.questions import LOOKUPS, answer_instead
 from app.speech import after_wake_word
 
 COMMANDS = {
@@ -72,6 +73,63 @@ class ParsingTest(unittest.TestCase):
         for text, expected in {"40": 40, "thirty five": 35, "a hundred": 100, "half": 50, "banana": None}.items():
             with self.subTest(text):
                 self.assertEqual(number(text), expected)
+
+
+class QuestionTest(unittest.TestCase):
+    """Asking about a setting must never change it."""
+
+    def skills(self, text):
+        return [step.skill for step in parse_commands(text) or []]
+
+    def test_questions_about_the_laptop_are_answered(self):
+        for text in (
+            "can you tell me which Wi-Fi am I currently connected to?", "Is my wifi on?",
+            "Can you check if the screen recording is still on?", "Do screen recordings have sound?",
+            "Which bluetooth device is connected?", "How bright is my screen right now?",
+            "What laptop is this?", "What is bluetooth?", "what can you do with my files?",
+        ):
+            self.assertEqual(self.skills(text), ["answer_question"], text)
+
+    def test_other_questions_and_commands_go_elsewhere(self):
+        for text, wanted in {
+            "turn on wifi": ["wifi"], "what's my battery level": ["battery"],
+            "why is my laptop slow": ["check_performance"], "find files that mention bluetooth": ["search_contents"],
+            "what's the price of a new laptop": [], "is bluetooth on, and if it is, turn it off": [],
+            "how many hours should I sleep": [],
+        }.items():
+            self.assertEqual(self.skills(text), wanted, text)
+
+    def test_a_plan_cannot_answer_a_question_by_changing_something(self):
+        on = [Step("wifi", {"state": "on"})]
+        for text in ("which network am I using", "tell me if the internet works", "do recordings have sound"):
+            self.assertEqual([s.skill for s in answer_instead(text, on)], ["answer_question"], text)
+        delete = [Step("list_open_apps", {}), Step("delete_file", {"name": "app"})]
+        self.assertEqual(answer_instead("how do I uninstall an app", delete)[0].skill, "answer_question")
+        look = [Step("search_web", {"query": "uninstall an app"})]
+        self.assertEqual(answer_instead("how do I uninstall an app", look), look)
+        for text in ("get me online", "do a screen recording", "when I'm home turn on the wifi",
+                     "if the wifi is off turn it on", "do you mind turning on wifi"):
+            self.assertEqual(answer_instead(text, on), on, text)
+        mixed = [Step("battery", {}), *on]
+        self.assertEqual(answer_instead("what's my battery and turn on wifi", mixed), mixed)
+
+    def test_lookups_are_real_skills(self):
+        self.assertLessEqual(LOOKUPS, set(SKILLS))
+
+    def test_real_commands_that_went_wrong(self):
+        for text, wanted in {
+            "Hey Zoey, can you lower the brightness of my laptop?": ("brightness_down", {}),
+            "increase brightness to 30%": ("set_brightness", {"level": "30%"}),
+            "turn the volume up to 50": ("set_volume", {"level": "50"}),
+            "turn the volume up by 20": ("volume_up", {"amount": "20"}),
+            "Hi Zoey, can you turn on screen recording?": ("start_recording", {}),
+            "Ok Zoey, you can turn off screen recording": ("stop_recording", {}),
+            "record my screen for 30 seconds": ("start_recording", {"duration": "30 seconds"}),
+            "So when I say study mode, I want you to open Notepad": (
+                "teach_routine", {"command": "study mode", "steps": "open Notepad"}),
+        }.items():
+            [step] = parse_commands(text) or [None]
+            self.assertEqual((step.skill, step.args), wanted, text)
 
 
 class TimeTest(unittest.TestCase):

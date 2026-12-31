@@ -96,7 +96,7 @@ def open_file(zoey, name):
 @skill("Apps", r"(?:h?open|oh pen|launch|start)(?: up)? (?P<name>(?:(?!\band\b|\bthen\b).)+)")
 def open_anything(zoey, name):
     """Open something when it isn't clear if it is an app, website, folder or file."""
-    plain = re.sub(r"^(?:the|my|a) ", "", name, flags=re.I)
+    plain = re.sub(r"^(?:the|my|a) | in (?:any|a|my|the) browser$", "", name, flags=re.I)
     if re.fullmatch(r"\S+\.(?:com|org|net|in|io|dev|co|edu|gov)(?:/\S*)?", plain, re.I):
         return go_to(plain)
     exact = " ".join(words(plain))

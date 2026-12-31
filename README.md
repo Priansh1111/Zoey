@@ -23,7 +23,8 @@ Double-click `Zoey.bat`. To type in a terminal instead, run `Zoey.bat --text`.
 | Study | "Quiz me on my biology notes", "Make a presentation about solar energy" |
 | Writing | Select some text, then "make it more formal" |
 | Coding | "Run my tests", "Commit my changes" |
-| Screen | "What's on my screen?", "Click Settings" |
+| Screen | "What's on my screen?", "Click Settings", "Record my screen for 30 seconds" |
+| Questions | "Which Wi-Fi am I on?", "How charged are my headphones?", "How do I rename a file?" |
 
 Click **What I can do** in Zoey's window for the full list.
 
@@ -53,6 +54,7 @@ said it was right or wrong. It never leaves your laptop, and helps find what to 
 
 ## Safety
 
+- Asking a question never changes anything on your laptop.
 - Deleting, moving, sending, pushing and shutting down always need a spoken yes.
 - Deleted files go to the Recycle Bin.
 - Zoey won't press buttons that spend money, and never handles passwords.

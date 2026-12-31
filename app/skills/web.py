@@ -57,6 +57,9 @@ def fetch(address, limit=3_000_000):
 
 def go_to(site):
     name = " ".join(words(site)) if "." not in site else site.lower()
+    name = re.sub(r" (?:in|on|with) (?:any|a|my|the) browser$", "", name)
+    if re.fullmatch(r"(?:(?:any|a|my|the) )?browser", name):
+        name = "google"  # Not a website, so just open the browser.
     address = SITES.get(name, name)
     if "." not in address:
         address = f"{address.replace(' ', '')}.com"
@@ -166,9 +169,11 @@ def weather_report(city):
     )
 
 
-@skill("Web", r"(?:what(?:'s| is) |watch |how(?:'s| is) |tell me )?(?:the )?weather(?: like)?(?: today| now)?(?: in (?P<city>.+?))?(?: today| now)?", r"(?:is it going to|will it) rain(?: today)?(?: in (?P<city>.+))?")
+@skill("Web", r"(?:what(?:'s| is) |watch |how(?:'s| is) |tell me )?(?:the )?weather(?: like)?(?: today| now)?(?: in (?P<city>.+?))?(?: today| now)?", r"(?:is it going to|will it) rain(?: today)?(?: in (?P<city>.+?))?(?: today| tonight)?")
 def weather(zoey, city=""):
     """Say today's weather, including rain, in the user's city or another one."""
+    if re.fullmatch(r"(?:my|this|our) (?:city|area|town|place|location)", city, re.I):
+        city = ""
     return weather_report(city or my_city(zoey))
 
 

@@ -18,6 +18,7 @@ from . import (  # noqa: F401
     documents,
     coding,
     screen,
+    questions,
     files,
     opening,
 )

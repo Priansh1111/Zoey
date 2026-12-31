@@ -1,6 +1,7 @@
 """The language model: plans steps from the skill list, chats, and writes text."""
 
 import json
+import re
 
 import ollama
 
@@ -17,6 +18,9 @@ Decide what the user's message needs:
   one or two short spoken sentences. Don't search for things you know.
 - Something that changes from day to day, such as weather, news, prices or scores: that is a
   "do", using the skill that looks it up, even when it is phrased as a question.
+- A question about this laptop, its settings, what is on or connected, how to do something on
+  it, or what you can do or did: that is a "do", using answer_question. Never guess the
+  answer, and never change a setting when the user only asked about it.
 - An action that no skill can do: set kind to "cannot" and say so briefly in reply.
 
 Copy names, places and messages exactly as the user said them. Leave out optional arguments
@@ -89,6 +93,10 @@ def ask_model(messages, schema, temperature=0.2, context=8192):
         raise SkillError("Sorry, I didn't follow that. Please try again.") from None
 
 
+# The model sometimes fills in a detail you didn't give, instead of leaving it out.
+MADE_UP = re.compile(r"none|null|unknown|n/a|(?:(?:the )?user'?s|my|your|current) (?:current )?(?:city|location)", re.I)
+
+
 def plan(text, history=(), facts=()):
     """Return (kind, steps, reply) for a message."""
     known = "\nWhat you know about the user:\n" + "\n".join(f"- {f}" for f in facts) if facts else ""
@@ -98,7 +106,7 @@ def plan(text, history=(), facts=()):
     steps = []
     for step in answer["steps"] if answer["kind"] == "do" else []:
         item = SKILLS.get(step["skill"])
-        args = {k: v.strip() for k, v in step["args"].items() if v and v.strip()}
+        args = {k: v.strip() for k, v in step["args"].items() if v.strip() and not MADE_UP.fullmatch(v.strip())}
         if not item or any(p not in args for p in item.required):
             raise SkillError("I'm missing a detail for that. Could you say it in full?")
         steps.append(Step(item.name, args))

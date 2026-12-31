@@ -6,6 +6,7 @@ import threading
 
 from . import brain, finder, knowledge, log
 from .registry import SKILLS, Cancelled, SkillError, parse_commands, tidy
+from .skills.questions import answer_instead, is_question
 
 HISTORY_MESSAGES = 8
 
@@ -200,6 +201,7 @@ class Zoey:
                     return SKILLS["help_me"].run(self)  # Never read out internal names.
                 return reply or "Sorry, could you say that again?"
             planned = True
+            steps = answer_instead(command, steps)
             self.entry["steps"] = log.as_data(steps)
             if len(steps) > 1:
                 self.last = (command, steps, None)
@@ -215,7 +217,7 @@ class Zoey:
             raise
         if routine:
             knowledge.record_result(routine, worked=True)
-        elif planned and len(steps) > 1:
+        elif planned and len(steps) > 1 and not is_question(command):
             knowledge.learn(command, steps)
             reply += " I'll remember how to do that."
         return reply
